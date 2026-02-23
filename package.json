@@ -1,0 +1,27 @@
+{
+	"name": "throttlesmith",
+	"version": "1.0.0",
+	"description": "A lightweight function throttling and debouncing library with visual debugging capabilities",
+	"main": "src/index.js",
+	"type": "module",
+	"scripts": {
+		"test": "node --test test/",
+		"lint": "eslint src/"
+	},
+	"keywords": [
+		"throttle",
+		"debounce",
+		"rate-limit",
+		"debugging",
+		"svg",
+		"timeline"
+	],
+	"author": "",
+	"license": "MIT",
+	"devDependencies": {
+		"eslint": "^8.57.0"
+	},
+	"exports": {
+		".": "./src/index.js"
+	}
+}
