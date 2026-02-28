@@ -1,4 +1,23 @@
-export { throttle } from './throttle.js';
-export { debounce } from './debounce.js';
-export { ThrottleQueue } from './queue.js';
-export { TimelineDebugger } from './timeline.js';
+/**
+ * ThrottleSmith - A lightweight function throttling and debouncing library
+ * with visual debugging capabilities
+ */
+
+const { throttle } = require('./throttle');
+const { debounce } = require('./debounce');
+const { ThrottleQueue } = require('./queue');
+const { TimelineRecorder, TimelineVisualizer, createTimeline } = require('./timeline');
+
+module.exports = {
+  // Core functions
+  throttle,
+  debounce,
+  
+  // Queue-based throttling
+  ThrottleQueue,
+  
+  // Visual debugging
+  TimelineRecorder,
+  TimelineVisualizer,
+  createTimeline
+};
