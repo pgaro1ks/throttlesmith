@@ -1,152 +1,104 @@
-export function throttle(fn, wait, options = {}) {
-	const { leading = true, trailing = true } = options;
-	
-	let timeoutId = null;
-	let lastCallTime = 0;
-	let lastArgs = null;
-	let lastThis = null;
-	let isLeadingInvoked = false;
-	
-	function invokeFunc() {
-		const args = lastArgs;
-		const thisArg = lastThis;
-		lastArgs = null;
-		lastThis = null;
-		return fn.apply(thisArg, args);
-	}
-	
-	function trailingEdge() {
-		timeoutId = null;
-		if (trailing && lastArgs) {
-			isLeadingInvoked = false;
-			return invokeFunc();
-		}
-		lastArgs = null;
-		lastThis = null;
-	}
-	
-	function shouldInvoke(time) {
-		const timeSinceLastCall = time - lastCallTime;
-		return lastCallTime === 0 || timeSinceLastCall >= wait;
-	}
-	
-	function remainingWait(time) {
-		return wait - (time - lastCallTime);
-	}
-	
-	function throttled(...args) {
-		const time = Date.now();
-		const isInvoking = shouldInvoke(time);
-		
-		lastArgs = args;
-		lastThis = this;
-		
-		if (isInvoking) {
-			if (timeoutId === null) {
-				lastCallTime = time;
-				if (leading) {
-					isLeadingInvoked = true;
-					const result = invokeFunc();
-					if (trailing) {
-						timeoutId = setTimeout(trailingEdge, wait);
-					}
-					return result;
-				}
-				timeoutId = setTimeout(trailingEdge, wait);
-			}
-		} else if (timeoutId === null && trailing) {
-			timeoutId = setTimeout(trailingEdge, remainingWait(time));
-		}
-		
-		return undefined;
-	}
-	
-	throttled.cancel = function() {
-		if (timeoutId !== null) {
-			clearTimeout(timeoutId);
-		}
-		lastCallTime = 0;
-		lastArgs = null;
-		lastThis = null;
-		timeoutId = null;
-		isLeadingInvoked = false;
-	};
-	
-	throttled.flush = function() {
-		if (timeoutId !== null && lastArgs) {
-			clearTimeout(timeoutId);
-			return trailingEdge();
-		}
-		return undefined;
-	};
-	
-	return throttled;
-}
+/**
+ * Throttle implementation with configurable modes
+ */
 
-export function debounce(fn, wait, options = {}) {
-	const { immediate = false } = options;
-	
-	let timeoutId = null;
-	let lastArgs = null;
-	let lastThis = null;
-	let result = undefined;
-	
-	function invokeFunc() {
-		const args = lastArgs;
-		const thisArg = lastThis;
-		lastArgs = null;
-		lastThis = null;
-		result = fn.apply(thisArg, args);
-		return result;
-	}
-	
-	function trailingEdge() {
-		timeoutId = null;
-		if (!immediate && lastArgs) {
-			return invokeFunc();
-		}
-		lastArgs = null;
-		lastThis = null;
-	}
-	
-	function debounced(...args) {
-		lastArgs = args;
-		lastThis = this;
-		
-		const callNow = immediate && timeoutId === null;
-		
-		if (timeoutId !== null) {
-			clearTimeout(timeoutId);
-		}
-		
-		timeoutId = setTimeout(trailingEdge, wait);
-		
-		if (callNow) {
-			return invokeFunc();
-		}
-		
-		return result;
-	}
-	
-	debounced.cancel = function() {
-		if (timeoutId !== null) {
-			clearTimeout(timeoutId);
-		}
-		timeoutId = null;
-		lastArgs = null;
-		lastThis = null;
-	};
-	
-	debounced.flush = function() {
-		if (timeoutId !== null) {
-			clearTimeout(timeoutId);
-			if (lastArgs) {
-				return invokeFunc();
-			}
-			timeoutId = null;
-		}
-		return result;
-	};
-	
-	return debounced;
+import { assertFunction, assertPositiveNumber, mergeOptions, now } from './utils.js';
+
+const DEFAULT_OPTIONS = {
+  leading: true,
+  trailing: true
+};
+
+/**
+ * Creates a throttled version of the provided function
+ * @param {Function} fn - Function to throttle
+ * @param {number} wait - Minimum time between invocations in ms
+ * @param {Object} options - Configuration options
+ * @param {boolean} options.leading - Execute on leading edge (default: true)
+ * @param {boolean} options.trailing - Execute on trailing edge (default: true)
+ * @returns {Function} Throttled function with cancel() method
+ */
+export function throttle(fn, wait, options = {}) {
+  assertFunction(fn, 'fn');
+  assertPositiveNumber(wait, 'wait');
+  
+  const opts = mergeOptions(DEFAULT_OPTIONS, options);
+  
+  let lastCallTime = 0;
+  let lastExecuteTime = 0;
+  let timeoutId = null;
+  let lastArgs = null;
+  let lastThis = null;
+
+  function invokeFunc() {
+    const args = lastArgs;
+    const thisArg = lastThis;
+    lastArgs = null;
+    lastThis = null;
+    lastExecuteTime = now();
+    return fn.apply(thisArg, args);
+  }
+
+  function shouldInvoke(time) {
+    const timeSinceLastExecute = time - lastExecuteTime;
+    return lastExecuteTime === 0 || timeSinceLastExecute >= wait;
+  }
+
+  function trailingEdge() {
+    timeoutId = null;
+    if (opts.trailing && lastArgs) {
+      return invokeFunc();
+    }
+    lastArgs = null;
+    lastThis = null;
+  }
+
+  function remainingWait(time) {
+    const timeSinceLastExecute = time - lastExecuteTime;
+    return wait - timeSinceLastExecute;
+  }
+
+  function throttled(...args) {
+    const time = now();
+    const canInvoke = shouldInvoke(time);
+
+    lastArgs = args;
+    lastThis = this;
+    lastCallTime = time;
+
+    if (canInvoke) {
+      if (timeoutId === null && opts.leading) {
+        return invokeFunc();
+      }
+    }
+
+    if (timeoutId === null && opts.trailing) {
+      timeoutId = setTimeout(trailingEdge, remainingWait(time));
+    }
+  }
+
+  throttled.cancel = function() {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
+    lastCallTime = 0;
+    lastExecuteTime = 0;
+    lastArgs = null;
+    lastThis = null;
+    timeoutId = null;
+  };
+
+  throttled.flush = function() {
+    if (timeoutId !== null && lastArgs) {
+      clearTimeout(timeoutId);
+      timeoutId = null;
+      return invokeFunc();
+    }
+  };
+
+  throttled.pending = function() {
+    return timeoutId !== null;
+  };
+
+  return throttled;
 }
